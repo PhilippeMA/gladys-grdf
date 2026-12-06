@@ -5,6 +5,8 @@ workflow moves the `[Unreleased]` section under the released version.
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-06
+
 ### Added
 
 - Two sensors from fields GRDF already returned: **Coefficient de conversion
@@ -67,6 +69,7 @@ over the window configured in **History to import**.
   the integration could not write its synchronization cursor: it fell back to
   memory and re-imported the history window on every restart.
 
-[Unreleased]: https://github.com/PhilippeMA/gladys-grdf/compare/v1.2.1...HEAD
+[Unreleased]: https://github.com/PhilippeMA/gladys-grdf/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/PhilippeMA/gladys-grdf/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/PhilippeMA/gladys-grdf/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/PhilippeMA/gladys-grdf/releases/tag/v1.2.0
