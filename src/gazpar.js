@@ -24,6 +24,7 @@ import {
   buildStates,
   deviceExternalId,
   externalIdsFor,
+  lastPublishedValues,
 } from './devices/gasMeter.js';
 import { normalizeReadings, withTemperatures } from './grdf/readings.js';
 import { StatePublisher } from './publisher.js';
@@ -32,8 +33,10 @@ import { FIRST_IMPORT_INTERVAL_MS } from './throttle.js';
 const logger = createLogger({ name: 'gazpar' });
 
 /**
- * Days imported before the cursor is written again. Four features per day, so
- * this is one full request worth of states: frequent enough that a failure
+ * Days imported before the cursor is written again. About four values per day
+ * (the energy interval, the volume, the index, the temperature — the
+ * conversion factor and the estimated flag only when they move), so this is
+ * roughly one full request worth of states: frequent enough that a failure
  * loses almost nothing, rare enough not to rewrite the cursor file constantly.
  */
 export const DAYS_PER_COMMIT = 25;
@@ -206,6 +209,9 @@ export async function synchronizePce(
   let days = 0;
   let states = 0;
   let newLastDay = lastDay;
+  // Where the on-change features (conversion factor, estimated flag) stand in
+  // Gladys, carried across the slices of this pass.
+  const previous = lastPublishedValues(gladys, pce, device);
 
   for (const slice of chunk(readings, DAYS_PER_COMMIT)) {
     // The consumption goes through the dated-consumption API, not through the
@@ -217,9 +223,10 @@ export async function synchronizePce(
       await gladys.publishEnergyConsumption(energyFeatureId, intervals);
     }
 
-    // Everything else — volume, meter index, outside temperature — is a plain
-    // measurement, paced against the 300-states-per-minute limit.
-    const sliceStates = buildStates(gladys, pce, slice);
+    // Everything else — volume, meter index, outside temperature, conversion
+    // factor, estimated flag — is a plain measurement, paced against the
+    // 300-states-per-minute limit.
+    const sliceStates = buildStates(gladys, pce, slice, { previous });
     if (sliceStates.length > 0) {
       await pacedPublisher.publish(gladys, sliceStates);
     }

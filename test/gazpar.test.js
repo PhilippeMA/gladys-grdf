@@ -129,7 +129,11 @@ test('a first synchronization imports the history and moves the cursor', async (
   });
 
   assert.equal(result.days, 3);
-  assert.equal(result.states, 12); // 4 features x 3 days
+  // 3 energy intervals + volume, index and temperature for 3 days, and the
+  // conversion factor and estimated flag twice: on the first day (nothing
+  // published yet) and on the newest one (always) — not on the unchanged day
+  // in between.
+  assert.equal(result.states, 16);
   assert.equal(store.get(PCE), '2026-08-06');
   assert.deepEqual(client.calls.consumption[0], {
     pceList: [PCE],
@@ -269,7 +273,8 @@ test('a failing temperature lookup does not lose the consumption', async () => {
   });
 
   assert.equal(result.days, 1);
-  assert.equal(result.states, 3); // energy, volume and index, but no temperature
+  // energy, volume, index, conversion factor and estimated flag — no temperature
+  assert.equal(result.states, 5);
   assert.equal(store.get(PCE), '2026-08-05');
 });
 
@@ -538,4 +543,67 @@ test('rows carrying no measurement do not count as imported days', async () => {
   assert.equal(result.days, 0);
   assert.equal(store.get(PCE), undefined);
   assert.deepEqual(gladys.published, [], 'nothing must be published for a day without data');
+});
+
+test('the conversion factor and the estimated flag are published when they move', async () => {
+  const gladys = createGladysWithDevices();
+  const store = await createStore();
+  const client = createFakeClient({
+    releves: [
+      releve('2026-08-01'),
+      releve('2026-08-02'),
+      releve('2026-08-03', { qualificationReleve: 'Estimé' }),
+      releve('2026-08-04', { qualificationReleve: 'Estimé', coeffConversion: 11.2 }),
+      releve('2026-08-05'),
+      releve('2026-08-06'),
+    ],
+  });
+
+  await synchronizePce(gladys, { client, config: CONFIG, store, pceEntry: { pce: PCE }, now: NOW });
+
+  const valuesOf = (featureKey) =>
+    gladys.published
+      .filter((state) => state.featureExternalId.endsWith(`:${featureKey}`))
+      .map((state) => [state.created_at.toISOString().slice(0, 10), state.state]);
+
+  assert.deepEqual(valuesOf('estimated-reading'), [
+    ['2026-08-01', 0],
+    ['2026-08-03', 1],
+    ['2026-08-05', 0],
+    ['2026-08-06', 0], // the newest day, always
+  ]);
+  assert.deepEqual(valuesOf('conversion-factor'), [
+    ['2026-08-01', 11.12],
+    ['2026-08-04', 11.2],
+    ['2026-08-05', 11.12],
+    ['2026-08-06', 11.12],
+  ]);
+});
+
+test('a new pass starts from the values Gladys already holds', async () => {
+  const ids = createFakeGladys();
+  const device = deviceExternalId(ids, PCE);
+  const gladys = createFakeGladys({
+    devices: [
+      {
+        external_id: device,
+        features: [
+          { external_id: `${device}:daily-energy`, last_value: 42 },
+          { external_id: `${device}:conversion-factor`, last_value: 11.12 },
+          { external_id: `${device}:estimated-reading`, last_value: 0 },
+        ],
+      },
+    ],
+  });
+  const store = await createStore();
+  store.set(PCE, '2026-08-03');
+  const client = createFakeClient({ releves: [releve('2026-08-04'), releve('2026-08-05')] });
+
+  await synchronizePce(gladys, { client, config: CONFIG, store, pceEntry: { pce: PCE }, now: NOW });
+
+  const days = gladys.published
+    .filter((state) => /:(conversion-factor|estimated-reading)$/.test(state.featureExternalId))
+    .map((state) => state.created_at.toISOString().slice(0, 10));
+  // Unchanged since the last pass: only the newest day carries them.
+  assert.deepEqual(days, ['2026-08-05', '2026-08-05']);
 });

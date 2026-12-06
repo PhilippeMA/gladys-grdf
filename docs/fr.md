@@ -51,16 +51,29 @@ quotidiens que le site vous affiche.
 ## Les appareils obtenus
 
 Un appareil par point de comptage, nommé d'après l'alias que vous lui avez donné
-dans Mon Espace, portant quatre capteurs en lecture seule :
+dans Mon Espace, portant six capteurs en lecture seule :
 
-| Capteur                        | Unité | Ce que c'est                                             |
-| ------------------------------ | ----- | -------------------------------------------------------- |
-| Consommation quotidienne       | kWh   | Énergie consommée pendant la journée gazière (facturée)  |
-| Volume quotidien               | m³    | Volume brut de gaz consommé pendant la journée gazière   |
-| Index compteur                 | m³    | Index du compteur à la fin de la journée gazière         |
-| Température extérieure moyenne | °C    | Température extérieure moyenne associée au jour par GRDF |
+| Capteur                            | Unité | Ce que c'est                                                    |
+| ---------------------------------- | ----- | --------------------------------------------------------------- |
+| Consommation quotidienne           | kWh   | Énergie consommée pendant la journée gazière (facturée)         |
+| Volume quotidien                   | m³    | Volume brut de gaz consommé pendant la journée gazière          |
+| Index compteur                     | m³    | Index du compteur à la fin de la journée gazière                |
+| Température extérieure moyenne     | °C    | Température extérieure moyenne associée au jour par GRDF        |
+| Coefficient de conversion (kWh/m³) | –     | Coefficient appliqué par GRDF pour passer du m³ au kWh          |
+| Relevé estimé                      | –     | Activé quand GRDF a estimé le relevé, désactivé s'il est mesuré |
 
-Gladys ajoute lui-même un cinquième capteur, **le coût**, dérivé de la
+Chaque valeur est enregistrée à la date du jour auquel elle correspond : c'est la
+date du relevé, il n'y a donc pas de capteur dédié. Le coefficient et le relevé
+estimé changent rarement : ils ne sont enregistrés que lorsqu'ils changent (et au
+dernier jour), ce qui garde un historique exact sans dépenser une valeur par jour.
+
+**Vous utilisiez déjà l'intégration ?** Ces deux capteurs apparaissent après la
+mise à jour : ouvrez **Découverte** et mettez à jour le compteur pour les ajouter.
+Ils se remplissent à partir des relevés suivants ; pour les obtenir sur les jours
+déjà importés, supprimez le compteur puis ajoutez-le de nouveau — l'historique est
+réimporté.
+
+Gladys ajoute lui-même un capteur de plus, **le coût**, dérivé de la
 consommation quotidienne — voir ci-dessous.
 
 ## Suivi du coût

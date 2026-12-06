@@ -13,16 +13,18 @@ User documentation: [`docs/en.md`](./docs/en.md) · [`docs/fr.md`](./docs/fr.md)
 ## What it does
 
 One Gladys device per **PCE** (metering point) of the GRDF account, each with
-four read-only sensors:
+six read-only sensors:
 
-| Feature                        | Category           | Unit |
-| ------------------------------ | ------------------ | ---- |
-| Consommation quotidienne       | energy sensor      | kWh  |
-| Volume quotidien               | volume sensor      | m³   |
-| Index compteur                 | volume sensor      | m³   |
-| Température extérieure moyenne | temperature sensor | °C   |
+| Feature                            | Category           | Unit |
+| ---------------------------------- | ------------------ | ---- |
+| Consommation quotidienne           | energy sensor      | kWh  |
+| Volume quotidien                   | volume sensor      | m³   |
+| Index compteur                     | volume sensor      | m³   |
+| Température extérieure moyenne     | temperature sensor | °C   |
+| Coefficient de conversion (kWh/m³) | unknown / decimal  | –    |
+| Relevé estimé                      | unknown / binary   | –    |
 
-Gladys derives a fifth one itself, the **cost** of the daily consumption (see
+Gladys derives one more itself, the **cost** of the daily consumption (see
 below), so the device carries it without the integration publishing it.
 
 Feature names are in French on purpose: GRDF is a French-only service and this

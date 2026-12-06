@@ -7,6 +7,8 @@ import {
   buildDeviceName,
   buildEnergyIntervals,
   buildStates,
+  estimatedFlag,
+  lastPublishedValues,
 } from '../src/devices/gasMeter.js';
 import { buildDiscoveredDevices, filterPces, findPceByExternalId } from '../src/devices/index.js';
 import { createFakeGladys } from './helpers/fakeGladys.js';
@@ -21,7 +23,7 @@ test('the device declares no poll_frequency: the core only accepts LAN-speed val
   assert.equal(device.poll_frequency, undefined);
 });
 
-test('a meter becomes one device carrying four read-only sensors', () => {
+test('a meter becomes one device carrying six read-only sensors', () => {
   const gladys = createFakeGladys();
   const device = buildDevice(gladys, { pce: PCE, alias: 'Maison' });
 
@@ -33,6 +35,8 @@ test('a meter becomes one device carrying four read-only sensors', () => {
       `${DEVICE_TYPE}:${PCE}:${FEATURE.DAILY_VOLUME}`,
       `${DEVICE_TYPE}:${PCE}:${FEATURE.INDEX}`,
       `${DEVICE_TYPE}:${PCE}:${FEATURE.TEMPERATURE}`,
+      `${DEVICE_TYPE}:${PCE}:${FEATURE.CONVERSION_FACTOR}`,
+      `${DEVICE_TYPE}:${PCE}:${FEATURE.ESTIMATED}`,
     ],
   );
   for (const feature of device.features) {
@@ -40,8 +44,90 @@ test('a meter becomes one device carrying four read-only sensors', () => {
     assert.equal(feature.keep_history, true, `${feature.name} must keep its history`);
     assert.ok(feature.category, `${feature.name} needs a category`);
     assert.ok(feature.type, `${feature.name} needs a type`);
+  }
+  // Gladys has no kWh/m³ unit, and a binary has none: those two say it in
+  // their name. Every measurement with a real unit must declare it.
+  const unitless = [FEATURE.CONVERSION_FACTOR, FEATURE.ESTIMATED].map(
+    (key) => `${DEVICE_TYPE}:${PCE}:${key}`,
+  );
+  for (const feature of device.features.filter((f) => !unitless.includes(f.external_id))) {
     assert.ok(feature.unit, `${feature.name} needs a unit`);
   }
+});
+
+test('the extra GRDF fields stay out of the energy pipeline', () => {
+  // An energy-sensor feature is picked up by the Gladys energy monitoring;
+  // a kWh/m³ factor or a yes/no flag must not be.
+  const device = buildDevice(createFakeGladys(), { pce: PCE });
+  const byKey = (key) => device.features.find((f) => f.external_id.endsWith(`:${key}`));
+  assert.equal(byKey(FEATURE.CONVERSION_FACTOR).category, 'unknown');
+  assert.equal(byKey(FEATURE.CONVERSION_FACTOR).type, 'decimal');
+  assert.equal(byKey(FEATURE.ESTIMATED).category, 'unknown');
+  assert.equal(byKey(FEATURE.ESTIMATED).type, 'binary');
+});
+
+test('estimatedFlag reads the GRDF qualification as a binary', () => {
+  assert.equal(estimatedFlag('Estimé'), 1);
+  assert.equal(estimatedFlag('Estime'), 1);
+  assert.equal(estimatedFlag('Mesuré'), 0);
+  assert.equal(estimatedFlag('Corrigé'), 0);
+  // No qualification is no information: never guessed as "measured".
+  assert.equal(estimatedFlag(undefined), undefined);
+  assert.equal(estimatedFlag(''), undefined);
+});
+
+test('buildStates publishes the on-change features only when they move, and on the newest day', () => {
+  const gladys = createFakeGladys();
+  const previous = {};
+  const day = (d, conversionFactor, quality) => ({ day: d, conversionFactor, quality });
+  const states = buildStates(
+    gladys,
+    PCE,
+    [
+      day('2026-08-01', 11.1, 'Mesuré'),
+      day('2026-08-02', 11.1, 'Mesuré'),
+      day('2026-08-03', 11.3, 'Estimé'),
+      day('2026-08-04', 11.3, 'Estimé'),
+    ],
+    { previous },
+  );
+  assert.deepEqual(
+    states.map((s) => [
+      s.device_feature_external_id.split(':').pop(),
+      s.state,
+      s.created_at.toISOString().slice(0, 10),
+    ]),
+    [
+      [FEATURE.CONVERSION_FACTOR, 11.1, '2026-08-01'],
+      [FEATURE.ESTIMATED, 0, '2026-08-01'],
+      [FEATURE.CONVERSION_FACTOR, 11.3, '2026-08-03'],
+      [FEATURE.ESTIMATED, 1, '2026-08-03'],
+      [FEATURE.CONVERSION_FACTOR, 11.3, '2026-08-04'],
+      [FEATURE.ESTIMATED, 1, '2026-08-04'],
+    ],
+  );
+  // The tracker is carried to the next batch of the same import.
+  assert.deepEqual(previous, { [FEATURE.CONVERSION_FACTOR]: 11.3, [FEATURE.ESTIMATED]: 1 });
+});
+
+test('lastPublishedValues reads what Gladys holds, and ignores the rest', () => {
+  const gladys = createFakeGladys();
+  const device = {
+    features: [
+      { external_id: `${DEVICE_TYPE}:${PCE}:${FEATURE.CONVERSION_FACTOR}`, last_value: 11.2 },
+      { external_id: `${DEVICE_TYPE}:${PCE}:${FEATURE.ESTIMATED}`, last_value: null },
+      { external_id: `${DEVICE_TYPE}:${PCE}:${FEATURE.INDEX}`, last_value: 12004 },
+    ],
+  };
+  assert.deepEqual(lastPublishedValues(gladys, PCE, device), {
+    [FEATURE.CONVERSION_FACTOR]: 11.2,
+    [FEATURE.ESTIMATED]: undefined,
+  });
+  // A device updated before this version has neither feature yet.
+  assert.deepEqual(lastPublishedValues(gladys, PCE, { features: [] }), {
+    [FEATURE.CONVERSION_FACTOR]: undefined,
+    [FEATURE.ESTIMATED]: undefined,
+  });
 });
 
 test('the device name uses the alias set in Mon Espace, or the PCE number', () => {

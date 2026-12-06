@@ -139,7 +139,7 @@ test('the other measurements still go through the states path', async () => {
   const store = await createStore();
 
   await synchronizePce(gladys, {
-    client: createFakeClient([releve('2026-08-05')]),
+    client: createFakeClient([releve('2026-08-05', { qualificationReleve: 'Estimé' })]),
     config: CONFIG,
     store,
     pceEntry: { pce: PCE },
@@ -151,6 +151,10 @@ test('the other measurements still go through the states path', async () => {
   assert.ok(published.includes(ids.feature(FEATURE.DAILY_VOLUME)));
   assert.ok(published.includes(ids.feature(FEATURE.INDEX)));
   assert.ok(published.includes(ids.feature(FEATURE.TEMPERATURE)));
+  assert.ok(published.includes(ids.feature(FEATURE.CONVERSION_FACTOR)));
+  assert.ok(published.includes(ids.feature(FEATURE.ESTIMATED)));
+  assert.equal(gladys.fake.lastState(ids.feature(FEATURE.ESTIMATED)), 1);
+  assert.equal(gladys.fake.lastState(ids.feature(FEATURE.CONVERSION_FACTOR)), 11.12);
   // Every state was accepted by the host API validation.
   assert.ok(
     gladys.fake.requests

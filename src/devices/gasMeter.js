@@ -31,7 +31,32 @@ export const FEATURE = {
   DAILY_VOLUME: 'daily-volume',
   INDEX: 'index',
   TEMPERATURE: 'temperature',
+  CONVERSION_FACTOR: 'conversion-factor',
+  ESTIMATED: 'estimated-reading',
 };
+
+/**
+ * Features published only when their value moves (plus the newest day of each
+ * batch, see `buildStates`). The conversion factor stays the same for weeks and
+ * a reading is measured on almost every day: one state per day for them would
+ * add two states to each imported day against Gladys's 300-states-per-minute
+ * limit, for points that carry no information. Their history stays exact —
+ * a value holds until the next one.
+ */
+export const ON_CHANGE_FEATURES = [FEATURE.CONVERSION_FACTOR, FEATURE.ESTIMATED];
+
+/**
+ * GRDF's `qualificationReleve` as a binary: 1 for an estimated reading, 0 for
+ * any other qualification (`Mesuré`, `Corrigé`…), undefined when GRDF says
+ * nothing — never guessed as "measured".
+ * @param {string|undefined} quality
+ */
+export function estimatedFlag(quality) {
+  if (typeof quality !== 'string' || quality.trim() === '') {
+    return undefined;
+  }
+  return /estim/i.test(quality) ? 1 : 0;
+}
 
 /**
  * External ids of the device carrying a PCE.
@@ -132,6 +157,36 @@ export function buildDevice(gladys, pceEntry) {
         has_feedback: false,
         keep_history: true,
       },
+      {
+        // kWh per m³: the factor GRDF applied to turn the volume into energy
+        // (calorific value x altitude/pressure correction). Gladys has no
+        // kWh/m³ unit and no category for it, hence `unknown`/`decimal` with
+        // the unit spelled out in the name. Not an energy-sensor feature on
+        // purpose: that category feeds the energy pipeline.
+        name: 'Coefficient de conversion (kWh/m³)',
+        external_id: ids.feature(FEATURE.CONVERSION_FACTOR),
+        category: DEVICE_FEATURE_CATEGORIES.UNKNOWN,
+        type: DEVICE_FEATURE_TYPES.SENSOR.DECIMAL,
+        min: 0,
+        max: 20,
+        read_only: true,
+        has_feedback: false,
+        keep_history: true,
+      },
+      {
+        // 1 = GRDF estimated the reading, 0 = measured (or corrected). A
+        // binary rather than a text state: Gladys keeps no history for text,
+        // and which days were estimated is the whole point.
+        name: 'Relevé estimé',
+        external_id: ids.feature(FEATURE.ESTIMATED),
+        category: DEVICE_FEATURE_CATEGORIES.UNKNOWN,
+        type: DEVICE_FEATURE_TYPES.SENSOR.BINARY,
+        min: 0,
+        max: 1,
+        read_only: true,
+        has_feedback: false,
+        keep_history: true,
+      },
     ],
   };
 }
@@ -147,16 +202,25 @@ export function buildDevice(gladys, pceEntry) {
  * A reading only produces the states it actually holds: a missing volume or a
  * missing temperature is skipped, never published as a zero.
  *
+ * The ON_CHANGE_FEATURES are published when their value differs from the last
+ * one published, and always for the newest reading of the batch — so the
+ * dashboard shows a current value, not one dated weeks ago that Gladys would
+ * call stale. `previous` holds the last published value of each of them; it
+ * is read to start with and UPDATED, so consecutive batches of one import
+ * share it.
+ *
  * @param {object} gladys SDK instance
  * @param {string} pce metering point identifier
  * @param {ReturnType<import('../grdf/readings.js').normalizeReadings>} readings
+ * @param {{ previous?: Record<string, number|undefined> }} [options]
  */
-export function buildStates(gladys, pce, readings) {
+export function buildStates(gladys, pce, readings, { previous = {} } = {}) {
   const ids = externalIdsFor(gladys, pce);
   const states = [];
 
-  for (const reading of readings) {
+  readings.forEach((reading, index) => {
     const created_at = gasDayTimestamp(reading.day);
+    const isNewest = index === readings.length - 1;
     const push = (featureKey, value) => {
       if (value !== undefined) {
         states.push({
@@ -166,13 +230,44 @@ export function buildStates(gladys, pce, readings) {
         });
       }
     };
+    const pushOnChange = (featureKey, value) => {
+      if (value === undefined) {
+        return;
+      }
+      if (isNewest || previous[featureKey] !== value) {
+        push(featureKey, value);
+        previous[featureKey] = value;
+      }
+    };
 
     push(FEATURE.DAILY_VOLUME, reading.volume);
     push(FEATURE.INDEX, reading.endIndex);
     push(FEATURE.TEMPERATURE, reading.temperature);
-  }
+    pushOnChange(FEATURE.CONVERSION_FACTOR, reading.conversionFactor);
+    pushOnChange(FEATURE.ESTIMATED, estimatedFlag(reading.quality));
+  });
 
   return states;
+}
+
+/**
+ * Last value Gladys holds for each ON_CHANGE feature of a created device, so
+ * a new pass does not re-publish a factor that has not moved since the last.
+ * @param {object} gladys SDK instance
+ * @param {string} pce
+ * @param {{ features?: Array<{ external_id?: string, last_value?: unknown }> }} device
+ * @returns {Record<string, number|undefined>}
+ */
+export function lastPublishedValues(gladys, pce, device) {
+  const ids = externalIdsFor(gladys, pce);
+  const features = Array.isArray(device?.features) ? device.features : [];
+  const previous = {};
+  for (const key of ON_CHANGE_FEATURES) {
+    const feature = features.find((candidate) => candidate?.external_id === ids.feature(key));
+    const value = feature?.last_value;
+    previous[key] = typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+  }
+  return previous;
 }
 
 /**

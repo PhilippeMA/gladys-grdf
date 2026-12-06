@@ -47,19 +47,31 @@ readings the website shows you.
 ## The devices you get
 
 One device per metering point, named after the alias you gave it in Mon Espace,
-carrying four read-only sensors:
+carrying six read-only sensors:
 
-| Sensor                         | Unit | What it is                                             |
-| ------------------------------ | ---- | ------------------------------------------------------ |
-| Consommation quotidienne       | kWh  | Energy consumed during the gas day — the billed value  |
-| Volume quotidien               | m³   | Raw gas volume consumed during the gas day             |
-| Index compteur                 | m³   | Meter index at the end of the gas day                  |
-| Température extérieure moyenne | °C   | Average outside temperature GRDF associates to the day |
+| Sensor                             | Unit | What it is                                             |
+| ---------------------------------- | ---- | ------------------------------------------------------ |
+| Consommation quotidienne           | kWh  | Energy consumed during the gas day — the billed value  |
+| Volume quotidien                   | m³   | Raw gas volume consumed during the gas day             |
+| Index compteur                     | m³   | Meter index at the end of the gas day                  |
+| Température extérieure moyenne     | °C   | Average outside temperature GRDF associates to the day |
+| Coefficient de conversion (kWh/m³) | –    | Factor GRDF used to turn the volume into energy        |
+| Relevé estimé                      | –    | On when GRDF estimated the reading, off when measured  |
 
 Every value is recorded with the date of the day it belongs to, not the date it
 was downloaded: your charts stay correct even though the data arrives late.
 
-Gladys adds a fifth sensor of its own, **the cost**, derived from the daily
+The conversion factor and the estimated flag change rarely, so they are only
+recorded when they change (and on the latest day): the history stays exact
+without spending one value per day on them. The reading date is not a separate
+sensor: it is the date every value is recorded at.
+
+**Already using the integration?** These two sensors appear after the update:
+open **Discovery** and update the meter to add them. They fill from the next
+readings on; to get them for the days already imported, remove the meter and
+add it again — the history is re-imported.
+
+Gladys adds one more sensor of its own, **the cost**, derived from the daily
 consumption — see below.
 
 ## Cost tracking

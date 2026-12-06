@@ -5,6 +5,17 @@ workflow moves the `[Unreleased]` section under the released version.
 
 ## [Unreleased]
 
+### Added
+
+- Two sensors from fields GRDF already returned: **Coefficient de conversion
+  (kWh/m³)**, the factor GRDF applied to turn the volume into energy, and
+  **Relevé estimé**, a binary that is on when GRDF estimated the reading
+  instead of measuring it. Both keep their history. They are published when
+  their value changes and on the newest day only, so a long history import
+  costs barely more than before. Existing meters get them by updating the
+  device from the Discovery tab; the days already imported are not back-filled
+  unless the meter is removed and added again.
+
 ## [1.2.1] - 2026-10-22
 
 ### Fixed
