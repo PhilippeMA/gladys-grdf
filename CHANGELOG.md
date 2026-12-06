@@ -5,6 +5,8 @@ workflow moves the `[Unreleased]` section under the released version.
 
 ## [Unreleased]
 
+## [1.3.2] - 2026-12-06
+
 ### Fixed
 
 - The outside temperature never reached Gladys for meters whose readings carry
@@ -93,7 +95,8 @@ over the window configured in **History to import**.
   the integration could not write its synchronization cursor: it fell back to
   memory and re-imported the history window on every restart.
 
-[Unreleased]: https://github.com/PhilippeMA/gladys-grdf/compare/v1.3.1...HEAD
+[Unreleased]: https://github.com/PhilippeMA/gladys-grdf/compare/v1.3.2...HEAD
+[1.3.2]: https://github.com/PhilippeMA/gladys-grdf/compare/v1.3.1...v1.3.2
 [1.3.1]: https://github.com/PhilippeMA/gladys-grdf/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/PhilippeMA/gladys-grdf/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/PhilippeMA/gladys-grdf/compare/v1.2.0...v1.2.1
