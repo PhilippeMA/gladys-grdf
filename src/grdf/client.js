@@ -330,6 +330,40 @@ export function describeNetworkFailure(err, url) {
   return undefined;
 }
 
+/**
+ * Bounds of the `nbJours` of the GRDF weather endpoint. pygazpar keeps it
+ * between 10 and 730 "to avoid HTTP 500 errors"; the same bounds here. A pass
+ * that brings one new reading therefore still asks for ten days.
+ */
+export const MIN_TEMPERATURE_DAYS = 10;
+export const MAX_TEMPERATURE_DAYS = 730;
+
+/**
+ * The weather series as `{ 'YYYY-MM-DD': number }`. GRDF answers an object
+ * keyed by day, and an empty array for an empty period; keys carrying a time
+ * part and null days are tolerated, anything else is dropped rather than
+ * trusted.
+ * @param {unknown} body
+ * @returns {Record<string, number>}
+ */
+export function parseTemperatures(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return {};
+  }
+  const temperatures = {};
+  for (const [key, value] of Object.entries(body)) {
+    const day = /^(\d{4}-\d{2}-\d{2})/.exec(key)?.[1];
+    if (!day || value === null || value === undefined || value === '') {
+      continue;
+    }
+    const number = Number(value);
+    if (Number.isFinite(number)) {
+      temperatures[day] = number;
+    }
+  }
+  return temperatures;
+}
+
 export class GrdfClient {
   /**
    * @param {{ email: string, password: string, retryCount?: number, retryDelayMs?: number }} options
@@ -654,13 +688,9 @@ export class GrdfClient {
   async getTemperatures({ pce, endDate, days }) {
     const body = await this.get(`/e-conso/pce/${encodeURIComponent(pce)}/meteo`, {
       dateFinPeriode: endDate,
-      nbJours: Math.min(Math.max(Math.round(days), 1), 365),
+      nbJours: Math.min(Math.max(Math.round(days), MIN_TEMPERATURE_DAYS), MAX_TEMPERATURE_DAYS),
     });
-    // An empty period comes back as an empty array, not an empty object.
-    if (Array.isArray(body)) {
-      return {};
-    }
-    return body ?? {};
+    return parseTemperatures(body);
   }
 
   /** POST a JSON payload to the Okta pipeline and return the parsed answer. */

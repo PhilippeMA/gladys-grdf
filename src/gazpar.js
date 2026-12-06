@@ -17,7 +17,7 @@
 
 import { createLogger } from '@gladysassistant/integration-sdk';
 import { findCreatedDevice, hasAnyValue } from './created.js';
-import { addDays, today as todayOf } from './dates.js';
+import { addDays, daysBetween, today as todayOf } from './dates.js';
 import {
   FEATURE,
   buildEnergyIntervals,
@@ -26,6 +26,7 @@ import {
   externalIdsFor,
   lastPublishedValues,
 } from './devices/gasMeter.js';
+import { MAX_TEMPERATURE_DAYS, MIN_TEMPERATURE_DAYS } from './grdf/client.js';
 import { normalizeReadings, withTemperatures } from './grdf/readings.js';
 import { StatePublisher } from './publisher.js';
 import { FIRST_IMPORT_INTERVAL_MS } from './throttle.js';
@@ -75,6 +76,35 @@ export function computeStartDay(lastDay, { historyDays, today }) {
  */
 export function selectNewReadings(readings, lastDay) {
   return lastDay ? readings.filter((reading) => reading.day > lastDay) : readings;
+}
+
+/**
+ * Requests to the GRDF weather endpoint covering the gas days `firstDay` to
+ * `lastDay`.
+ *
+ * The window ends on the last day we need — never today, which GRDF has no
+ * temperature for yet, capped at yesterday like pygazpar does — and reaches
+ * back to the first one. The endpoint takes an end date and a day count, so
+ * the window has to be placed on the READINGS: a pass that brings the reading
+ * of two days ago and asks for "one day ending today" gets nothing back.
+ * Longer than MAX_TEMPERATURE_DAYS, it is split.
+ *
+ * @param {string} firstDay oldest day missing a temperature
+ * @param {string} lastDay newest day missing a temperature
+ * @param {string} today
+ * @returns {Array<{ endDate: string, days: number }>} newest window first
+ */
+export function temperatureWindows(firstDay, lastDay, today) {
+  const yesterday = addDays(today, -1);
+  let endDate = lastDay < yesterday ? lastDay : yesterday;
+  const windows = [];
+  while (endDate >= firstDay) {
+    const span = daysBetween(firstDay, endDate) + 1;
+    const days = Math.min(Math.max(span, MIN_TEMPERATURE_DAYS), MAX_TEMPERATURE_DAYS);
+    windows.push({ endDate, days });
+    endDate = addDays(endDate, -days);
+  }
+  return windows;
 }
 
 /**
@@ -183,20 +213,28 @@ export async function synchronizePce(
   // GRDF often leaves `temperature` null in the readings while the dedicated
   // endpoint still knows it. Best effort: a failure there must not lose the
   // consumption data we already hold.
-  if (readings.some((reading) => reading.temperature === undefined)) {
-    try {
-      const temperatures = await client.getTemperatures({
-        pce,
-        endDate: today,
-        days: Math.max(readings.length, 1),
-      });
-      readings = withTemperatures(readings, temperatures);
-    } catch (err) {
-      // A 404 means GRDF simply has no weather series for this meter — normal
-      // for many PCE, and not worth a warning on every single pass.
-      const level = err.statusCode === 404 ? 'debug' : 'warn';
-      logger[level](`PCE ${pce}: no temperature available (${err.message})`);
+  const missing = readings.filter((reading) => reading.temperature === undefined);
+  if (missing.length > 0) {
+    const temperatures = {};
+    for (const window of temperatureWindows(missing[0].day, missing.at(-1).day, today)) {
+      try {
+        Object.assign(temperatures, await client.getTemperatures({ pce, ...window }));
+      } catch (err) {
+        // Visible on purpose: this used to be a debug line, and a meter whose
+        // temperatures never arrived looked exactly like a healthy one.
+        logger.warn(
+          `PCE ${pce}: GRDF weather series unavailable (${window.days} day(s) up to ` +
+            `${window.endDate}): ${err.message}. The readings are kept without temperature.`,
+        );
+        break;
+      }
     }
+    readings = withTemperatures(readings, temperatures);
+    const stillMissing = readings.filter((reading) => reading.temperature === undefined).length;
+    logger.info(
+      `PCE ${pce}: temperature found for ${missing.length - stillMissing}/${missing.length} ` +
+        'day(s) the readings left without one',
+    );
   }
 
   // Publishing is paced (300 states/minute at the host API), so importing a

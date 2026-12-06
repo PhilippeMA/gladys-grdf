@@ -36,6 +36,16 @@ export function addDays(day, count) {
   return formatDay(new Date(date.getTime() + count * MS_PER_DAY));
 }
 
+/** Whole days from `from` to `to` (both `YYYY-MM-DD`): 0 for the same day. */
+export function daysBetween(from, to) {
+  const start = parseDay(from);
+  const end = parseDay(to);
+  if (!start || !end) {
+    throw new TypeError(`Invalid days: ${from} -> ${to}`);
+  }
+  return Math.round((end.getTime() - start.getTime()) / MS_PER_DAY);
+}
+
 /** Instant at which the state of a gas day is recorded (12:00 UTC). */
 export function gasDayTimestamp(day) {
   const date = parseDay(day);

@@ -19,6 +19,7 @@ import {
   extractOktaErrorMessage,
   extractStateToken,
   redactUrl,
+  parseTemperatures,
 } from '../src/grdf/client.js';
 
 /** Hop ceiling of the client, mirrored here to build a chain that exceeds it. */
@@ -402,7 +403,34 @@ test('the temperature window is clamped to what GRDF accepts', async (t) => {
   assert.deepEqual(temperatures, { '2026-08-01': 18.4 });
   const url = new URL(calls.at(-1).url);
   assert.equal(url.pathname, '/api/e-conso/pce/012/meteo');
-  assert.equal(url.searchParams.get('nbJours'), '365');
+  assert.equal(url.searchParams.get('nbJours'), '730');
+});
+
+test('a short temperature window still asks GRDF for ten days', async (t) => {
+  // Below ten days the endpoint fails (pygazpar's experience): a pass that
+  // brings a single new reading must not ask for one day.
+  const calls = stubFetch(t, {
+    ...loginRoutes(),
+    'https://monespace.grdf.fr/api': () => jsonResponse({}),
+  });
+  await createClient().getTemperatures({ pce: '012', endDate: '2026-08-05', days: 1 });
+  assert.equal(new URL(calls.at(-1).url).searchParams.get('nbJours'), '10');
+});
+
+test('parseTemperatures keeps the usable days and nothing else', () => {
+  assert.deepEqual(
+    parseTemperatures({
+      '2026-08-01': 18.4,
+      '2026-08-02T00:00:00+02:00': '17.5',
+      '2026-08-03': null,
+      '2026-08-04': 'n/a',
+      junk: 3,
+    }),
+    { '2026-08-01': 18.4, '2026-08-02': 17.5 },
+  );
+  // An empty period comes back as an empty array.
+  assert.deepEqual(parseTemperatures([]), {});
+  assert.deepEqual(parseTemperatures(null), {});
 });
 
 test('logout forces the next call to log in again', async (t) => {

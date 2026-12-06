@@ -10,6 +10,7 @@ import {
   computeStartDay,
   selectNewReadings,
   synchronizeAll,
+  temperatureWindows,
   synchronizePce,
 } from '../src/gazpar.js';
 import { addDays } from '../src/dates.js';
@@ -606,4 +607,45 @@ test('a new pass starts from the values Gladys already holds', async () => {
     .map((state) => state.created_at.toISOString().slice(0, 10));
   // Unchanged since the last pass: only the newest day carries them.
   assert.deepEqual(days, ['2026-08-05', '2026-08-05']);
+});
+
+test('the weather window is placed on the readings, never on today', () => {
+  // The daily pass: one new reading, two days old. The window must end on it,
+  // not on today (no temperature yet), and span the ten days GRDF requires.
+  assert.deepEqual(temperatureWindows('2026-08-05', '2026-08-05', '2026-08-07'), [
+    { endDate: '2026-08-05', days: 10 },
+  ]);
+  // A reading of today is capped at yesterday.
+  assert.deepEqual(temperatureWindows('2026-08-01', '2026-08-07', '2026-08-07'), [
+    { endDate: '2026-08-06', days: 10 },
+  ]);
+  // Nothing GRDF can know yet: no request at all.
+  assert.deepEqual(temperatureWindows('2026-08-07', '2026-08-07', '2026-08-07'), []);
+});
+
+test('a history longer than one weather window is split', () => {
+  const windows = temperatureWindows('2024-01-01', '2026-08-05', '2026-08-07');
+  assert.deepEqual(windows[0], { endDate: '2026-08-05', days: 730 });
+  assert.equal(windows[1].endDate, addDays('2026-08-05', -730));
+  // Together they reach the first day.
+  const last = windows.at(-1);
+  assert.ok(addDays(last.endDate, -(last.days - 1)) <= '2024-01-01');
+});
+
+test('the daily pass gets the temperature of its new reading', async () => {
+  const gladys = createGladysWithDevices();
+  const store = await createStore();
+  store.set(PCE, '2026-08-04');
+  const client = createFakeClient({
+    releves: [releve('2026-08-05', { temperature: null })],
+    temperatures: { '2026-08-05': 21.5 },
+  });
+
+  await synchronizePce(gladys, { client, config: CONFIG, store, pceEntry: { pce: PCE }, now: NOW });
+
+  assert.deepEqual(client.calls.temperatures, [{ pce: PCE, endDate: '2026-08-05', days: 10 }]);
+  const temperature = gladys.published.find((state) =>
+    state.featureExternalId.endsWith(':temperature'),
+  );
+  assert.equal(temperature.state, 21.5);
 });

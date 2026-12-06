@@ -5,6 +5,21 @@ workflow moves the `[Unreleased]` section under the released version.
 
 ## [Unreleased]
 
+### Fixed
+
+- The outside temperature never reached Gladys for meters whose readings carry
+  none (GRDF often leaves the field empty and serves it from a separate weather
+  series). The integration asked that series for "one day ending today": GRDF
+  has no temperature for today yet, wants at least ten days, and the new
+  reading of a daily pass is two days old, so the answer never covered it. The
+  window now ends on the newest reading (yesterday at the latest), spans at
+  least ten days, and is split beyond 730. A failure of that series is now a
+  warning instead of a hidden debug line, and each pass logs how many days got
+  their temperature.
+- Days imported before this version are not back-filled: remove the meter and
+  add it again from the Discovery tab to re-import the history with its
+  temperatures.
+
 ## [1.3.1] - 2026-12-06
 
 ### Fixed
