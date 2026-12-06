@@ -5,6 +5,13 @@ workflow moves the `[Unreleased]` section under the released version.
 
 ## [Unreleased]
 
+### Fixed
+
+- The conversion factor showed in Gladys as a blank grey square with no type:
+  its `unknown`/`decimal` pair passes the API, but the Gladys interface has no
+  icon or label for it. It is now `unknown`/`unknown`, which Gladys displays.
+  Existing meters: update the device from the Discovery tab.
+
 ## [1.3.0] - 2026-12-06
 
 ### Added

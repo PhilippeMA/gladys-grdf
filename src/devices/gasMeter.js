@@ -160,13 +160,17 @@ export function buildDevice(gladys, pceEntry) {
       {
         // kWh per m³: the factor GRDF applied to turn the volume into energy
         // (calorific value x altitude/pressure correction). Gladys has no
-        // kWh/m³ unit and no category for it, hence `unknown`/`decimal` with
-        // the unit spelled out in the name. Not an energy-sensor feature on
-        // purpose: that category feeds the energy pipeline.
+        // kWh/m³ unit and no category for it, hence `unknown` with the unit
+        // spelled out in the name. Not an energy-sensor feature on purpose:
+        // that category feeds the energy pipeline.
+        //
+        // `unknown`/`unknown`, NOT `unknown`/`decimal`: the Gladys front only
+        // knows the first pair (icon and type label). The second passes the
+        // API validation but shows as a blank grey square with no type.
         name: 'Coefficient de conversion (kWh/m³)',
         external_id: ids.feature(FEATURE.CONVERSION_FACTOR),
         category: DEVICE_FEATURE_CATEGORIES.UNKNOWN,
-        type: DEVICE_FEATURE_TYPES.SENSOR.DECIMAL,
+        type: DEVICE_FEATURE_TYPES.UNKNOWN.UNKNOWN,
         min: 0,
         max: 20,
         read_only: true,

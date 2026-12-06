@@ -61,7 +61,9 @@ test('the extra GRDF fields stay out of the energy pipeline', () => {
   const device = buildDevice(createFakeGladys(), { pce: PCE });
   const byKey = (key) => device.features.find((f) => f.external_id.endsWith(`:${key}`));
   assert.equal(byKey(FEATURE.CONVERSION_FACTOR).category, 'unknown');
-  assert.equal(byKey(FEATURE.CONVERSION_FACTOR).type, 'decimal');
+  // The pairs the Gladys front knows (icon + type label): `unknown`/`decimal`
+  // is accepted by the API but rendered as a blank grey square.
+  assert.equal(byKey(FEATURE.CONVERSION_FACTOR).type, 'unknown');
   assert.equal(byKey(FEATURE.ESTIMATED).category, 'unknown');
   assert.equal(byKey(FEATURE.ESTIMATED).type, 'binary');
 });

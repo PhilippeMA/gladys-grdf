@@ -21,7 +21,7 @@ six read-only sensors:
 | Volume quotidien                   | volume sensor      | m³   |
 | Index compteur                     | volume sensor      | m³   |
 | Température extérieure moyenne     | temperature sensor | °C   |
-| Coefficient de conversion (kWh/m³) | unknown / decimal  | –    |
+| Coefficient de conversion (kWh/m³) | unknown / unknown  | –    |
 | Relevé estimé                      | unknown / binary   | –    |
 
 Gladys derives one more itself, the **cost** of the daily consumption (see
