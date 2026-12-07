@@ -8,9 +8,10 @@
   },
   "version": "1.3.2",
   "docker_image": "ghcr.io/philippema/gladys-grdf:1.3.2",
-  "gladys_version": ">=5.2.0",
+  "gladys_version": ">=5.3.0",
   "cover_image": "https://raw.githubusercontent.com/PhilippeMA/gladys-grdf/main/cover.png",
   "categories": ["energy"],
+  "countries": ["FR"],
   "transports": ["cloud"],
   "config_schema": [
     {

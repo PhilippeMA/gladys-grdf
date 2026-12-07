@@ -5,6 +5,12 @@ workflow moves the `[Unreleased]` section under the released version.
 
 ## [Unreleased]
 
+### Changed
+
+- Declared for France only (`countries: ["FR"]`): the Gladys catalog of an
+  instance located elsewhere no longer lists it in its browse views (the
+  search still finds it). Requires Gladys 5.3.0 or later.
+
 ## [1.3.2] - 2026-12-06
 
 ### Fixed
